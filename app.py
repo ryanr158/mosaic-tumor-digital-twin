@@ -14,6 +14,8 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap');
 :root{--ink:#e8eef6;--muted:#91a0b5;--panel:#111c2a;--line:#243449;--teal:#61d5c2;--blue:#66b8ff;--green:#70d6a5;}
 html,body,[class*="css"]{font-family:'DM Sans',sans-serif} .stApp{background:#0a121e;color:var(--ink)}
+.stAppHeader{background:#0a121e}.stToolbar{background:transparent}
+.stApp, .stApp p, .stApp label, .stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stWidgetLabel"]{color:#d4deea!important}
 [data-testid="stSidebar"]{background:#0e1926;border-right:1px solid #243449}
 .block-container{padding-top:1.35rem;max-width:1500px}
 .eyebrow{font-family:'DM Mono',monospace;color:#61d5c2;text-transform:uppercase;letter-spacing:.16em;font-size:.68rem}
@@ -23,7 +25,7 @@ html,body,[class*="css"]{font-family:'DM Sans',sans-serif} .stApp{background:#0a
 .notice{border:1px solid #32435a;background:#111c2a;border-radius:8px;padding:.72rem .9rem;color:#bac7d6;font-size:.78rem;margin:.8rem 0 1rem}
 .section-label{font:500 .68rem 'DM Mono',monospace;letter-spacing:.13em;text-transform:uppercase;color:#7f91a8;margin:.25rem 0 .65rem}
 .metric-box{background:#111c2a;border:1px solid #243449;border-radius:8px;padding:.75rem .85rem;min-height:76px}
-.metric-label{font: .65rem 'DM Mono',monospace;color:#91a0b5;text-transform:uppercase;letter-spacing:.08em}.metric-value{font-size:1.25rem;font-weight:600;color:#edf4fb;margin-top:.32rem}
+.metric-label{font: .65rem 'DM Mono',monospace;color:#91a0b5;text-transform:uppercase;letter-spacing:.08em}.metric-value{font-size:1.08rem;font-weight:600;color:#edf4fb;margin-top:.32rem;overflow-wrap:anywhere}
 .stTabs [data-baseweb="tab-list"]{gap:1.2rem;border-bottom:1px solid #26374a}.stTabs [data-baseweb="tab"]{color:#a9b6c7;padding:0 0 .72rem}.stTabs [aria-selected="true"]{color:#61d5c2}
 [data-testid="stPlotlyChart"]{border:1px solid #243449;border-radius:8px;overflow:hidden}
 .stButton>button{border-radius:6px;border:1px solid #397d79;background:#123039;color:#b3eee2;font-weight:600}
@@ -96,10 +98,10 @@ results = {name: simulate_drug(case, drug, times=TIMES, stromal_resistance=2.1, 
 st.markdown('<div class="hero"><div><div class="eyebrow">Physics-informed research prototype · PDAC</div><h1>MOSAIC <span style="color:#61d5c2">/</span> Adaptive Tumor Digital Twin</h1><div class="sub">Spatially resolved, synthetic tumor delivery modeling</div></div><div class="badge">● SYNTHETIC CASE · ACTIVE</div></div>', unsafe_allow_html=True)
 st.markdown('<div class="notice"><strong>Research prototype.</strong> Synthetic data and illustrative mathematical simulations. Not validated for clinical use and not a treatment recommendation.</div>', unsafe_allow_html=True)
 
-status = "RECALIBRATED" if st.session_state.adaptation else ("STROMAL SCENARIO" if scenario == "Increased stromal resistance" else "SIMULATION COMPLETE")
+status = "ADAPTIVE" if st.session_state.adaptation else ("STROMAL" if scenario == "Increased stromal resistance" else "READY")
 volume = int(case.mask.sum())
-cols = st.columns(6)
-for col, label, value in zip(cols, ["CASE ID", "TUMOR TYPE", "MODEL GRID", "TUMOR AREA", "SIMULATION TIME", "MODEL STATUS"], ["SYN-PDAC-042", "PDAC · synthetic", f"{case.mask.shape[0]} × {case.mask.shape[1]}", f"{volume:,} cells", f"{sim_hour} h · cycle 1", status]):
+cols = st.columns(5)
+for col, label, value in zip(cols, ["CASE ID", "TUMOR TYPE", "MODEL GRID / AREA", "SIMULATION TIME", "MODEL STATUS"], ["SYN-PDAC-042", "PDAC · synthetic", f"{case.mask.shape[0]}² · {volume:,} cells", f"{sim_hour} h · cycle 1", status]):
     col.markdown(f'<div class="metric-box"><div class="metric-label">{label}</div><div class="metric-value">{value}</div></div>', unsafe_allow_html=True)
 
 st.markdown("<div class='section-label' style='margin-top:1.05rem'>Treatment timeline</div>", unsafe_allow_html=True)
