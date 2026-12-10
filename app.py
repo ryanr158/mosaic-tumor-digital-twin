@@ -156,6 +156,83 @@ with delivery_tab:
         series.add_trace(go.Scatter(x=ts,y=mean,mode="lines+markers",name=n,line=dict(color=color,width=3)))
     series.update_layout(title="Mean intratumoral concentration over simulated time",xaxis_title="Time (h)",yaxis_title="Mean concentration (a.u.)",height=310,margin=dict(l=10,r=10,t=48,b=10),paper_bgcolor="#111c2a",plot_bgcolor="#111c2a",font=dict(color="#cfdae7"),legend=dict(orientation="h",y=1.12),xaxis=dict(gridcolor="#243449"),yaxis=dict(gridcolor="#243449"))
     st.plotly_chart(series,use_container_width=True,config={"displaylogo":False})
+
+    st.markdown("<div class='section-label' style='margin-top:1rem'>Scenario comparison · synthetic presets</div>", unsafe_allow_html=True)
+    compare_drug = st.selectbox("Agent for scenario comparison", list(active_drugs.keys()), key="scenario_compare_drug")
+    preset_models = [
+        ("Baseline", generate_tumor(seed=st.session_state.case_seed)),
+        ("Stromal resistance", generate_tumor(seed=st.session_state.case_seed, stromal_multiplier=1.42, porosity_multiplier=.92)),
+    ]
+    adaptive_base = generate_tumor(seed=st.session_state.case_seed)
+    adaptive_observation = followup_tumor(adaptive_base)
+    adaptive_fit = recalibrate(adaptive_base, adaptive_observation)
+    preset_models.append(("Adaptive recalibration", adaptive_observation))
+
+    scenario_rows = []
+    scenario_snapshots = {}
+    for scenario_label, model_case in preset_models:
+        perf_scale = adaptive_fit.perfusion_scale if scenario_label == "Adaptive recalibration" else 1.0
+        perm_scale = adaptive_fit.permeability_scale if scenario_label == "Adaptive recalibration" else 1.0
+        scenario_result = simulate_drug(
+            model_case,
+            active_drugs[compare_drug],
+            times=TIMES,
+            stromal_resistance=2.1,
+            perfusion_scale=perf_scale,
+            permeability_scale=perm_scale,
+            pressure_mmHg=float(ifp),
+            vascular_pressure=float(vp),
+        )
+        scenario_snapshots[scenario_label] = scenario_result["snapshots"][float(sim_hour)]
+        for time in TIMES:
+            concentration = scenario_result["snapshots"][float(time)]
+            scenario_rows.append({
+                "Scenario": scenario_label,
+                "Time (h)": time,
+                "Mean concentration (a.u.)": float(concentration[model_case.mask].mean()),
+                "Coverage": coverage(concentration, model_case.mask),
+            })
+
+    scenario_df = pd.DataFrame(scenario_rows)
+    scenario_colors = {"Baseline": "#66b8ff", "Stromal resistance": "#f4c95d", "Adaptive recalibration": "#61d5c2"}
+    comparison_fig = make_subplots(specs=[[{"secondary_y": True}]])
+    for scenario_label, group in scenario_df.groupby("Scenario", sort=False):
+        comparison_fig.add_trace(go.Scatter(
+            x=group["Time (h)"], y=group["Mean concentration (a.u.)"],
+            mode="lines+markers", name=f"{scenario_label} · mean concentration",
+            line=dict(color=scenario_colors[scenario_label], width=2.5),
+        ), secondary_y=False)
+        comparison_fig.add_trace(go.Scatter(
+            x=group["Time (h)"], y=group["Coverage"],
+            mode="lines", name=f"{scenario_label} · coverage",
+            line=dict(color=scenario_colors[scenario_label], dash="dot", width=1.7),
+            visible="legendonly",
+        ), secondary_y=True)
+    comparison_fig.update_layout(
+        title=f"{compare_drug} · scenario concentration and coverage trajectories",
+        height=390, margin=dict(l=8,r=8,t=50,b=8), paper_bgcolor="#111c2a",
+        plot_bgcolor="#111c2a", font=dict(color="#cfdae7"),
+        legend=dict(orientation="h", y=-.28), xaxis=dict(title="Time (h)", gridcolor="#243449"),
+    )
+    comparison_fig.update_yaxes(title_text="Mean concentration (a.u.)", gridcolor="#243449", secondary_y=False)
+    comparison_fig.update_yaxes(title_text="Tumor coverage", tickformat=".0%", range=[0, 1], secondary_y=True)
+    st.plotly_chart(comparison_fig, use_container_width=True, config={"displaylogo":False})
+
+    coverage_fig = go.Figure(go.Bar(
+        x=list(scenario_colors),
+        y=[coverage(scenario_snapshots[label], model.mask) for label, model in preset_models],
+        marker_color=[scenario_colors[label] for label in scenario_colors],
+        text=[f"{coverage(scenario_snapshots[label], model.mask):.0%}" for label, model in preset_models],
+        textposition="outside", hovertemplate="%{x}<br>Coverage %{y:.1%}<extra></extra>",
+    ))
+    coverage_fig.update_layout(
+        title=f"{compare_drug} · tumor coverage at {sim_hour} h",
+        yaxis=dict(title="Coverage", tickformat=".0%", range=[0, 1], gridcolor="#243449"),
+        height=300, margin=dict(l=8,r=8,t=48,b=8), paper_bgcolor="#111c2a",
+        plot_bgcolor="#111c2a", font=dict(color="#cfdae7"), showlegend=False,
+    )
+    st.plotly_chart(coverage_fig, use_container_width=True, config={"displaylogo":False})
+    st.caption("Scenario presets hold other transport controls constant. Adaptive recalibration uses a synthetic follow-up observation and fitted global scaling; all values are illustrative, not clinical thresholds.")
     st.caption("Combination map is a weighted sum of individually normalized concentrations; exposure is time-integrated mean concentration. These quantities are not interchangeable or clinical thresholds.")
 
 with adaptive_tab:
